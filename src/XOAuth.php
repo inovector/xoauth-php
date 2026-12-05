@@ -34,7 +34,7 @@ use SensitiveParameter;
  */
 final class XOAuth
 {
-    public const string VERSION = '1.0.0-dev';
+    public const string VERSION = '0.1.0';
 
     private readonly ClientOptions $options;
 
@@ -180,13 +180,17 @@ final class XOAuth
 
         $request = $this->transport->createRequest($method, UriResolver::resolve($this->options->baseUri, $path, $query));
 
-        foreach ($headers as $name => $value) {
-            $request = $request->withHeader($name, $value);
-        }
+        try {
+            foreach ($headers as $name => $value) {
+                $request = $request->withHeader((string) $name, $value);
+            }
 
-        if ($body !== null) {
-            $body = is_array($body) ? Body::json($body) : $body;
-            $request = $this->transport->withBody($request, $body->contentType, $body->encode());
+            if ($body !== null) {
+                $body = is_array($body) ? Body::json($body) : $body;
+                $request = $this->transport->withBody($request, $body->contentType, $body->encode());
+            }
+        } catch (\InvalidArgumentException $e) {
+            throw $e instanceof InvalidArgumentException ? $e : new InvalidArgumentException('Invalid request header: ' . $e->getMessage(), 0, $e);
         }
 
         $response = $this->transport->send($authenticator->authenticate($request));

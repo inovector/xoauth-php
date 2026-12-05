@@ -68,7 +68,8 @@ final readonly class RateLimit
     {
         $value = trim($response->getHeaderLine($header));
 
-        return ctype_digit($value) ? (int) $value : null;
+        // up to 15 digits: anything longer is not a real count or timestamp, and would not fit an int
+        return ctype_digit($value) && strlen($value) <= 15 ? (int) $value : null;
     }
 
     private static function time(ResponseInterface $response, string $header): ?DateTimeImmutable

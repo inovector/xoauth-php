@@ -46,6 +46,13 @@ final readonly class ClientOptions
             }
         }
 
+        if (parse_url($baseUri, PHP_URL_QUERY) !== null || parse_url($baseUri, PHP_URL_FRAGMENT) !== null) {
+            throw new InvalidArgumentException(sprintf('baseUri must not have a query or fragment, got "%s".', $baseUri));
+        }
+        if (preg_match('#/2/?$#', (string) parse_url($baseUri, PHP_URL_PATH)) === 1) {
+            throw new InvalidArgumentException(sprintf('baseUri is the host only, without "/2": paths already start with it. Got "%s".', $baseUri));
+        }
+
         $this->baseUri = rtrim($baseUri, '/');
         $this->userAgent = $userAgent ?? 'inovector-xoauth/' . XOAuth::VERSION;
     }

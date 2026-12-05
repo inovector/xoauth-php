@@ -270,8 +270,10 @@ $x = new XOAuth($id, $secret, httpClient: new GuzzleHttp\Client(['timeout' => 30
 
 This package follows [Semantic Versioning](https://semver.org).
 
+> **Pre-1.0.** While the version is `0.x`, a minor release (`0.1` → `0.2`) may contain breaking changes, listed in the [CHANGELOG](CHANGELOG.md). Patch releases (`0.1.0` → `0.1.1`) never do. Require `^0.1`: Composer then installs `0.1.*` only. From `1.0` on, the rules below apply in full.
+
 - **What the promise covers:** every class, method and constant not marked `@internal` is public API. It does not change incompatibly within a major version.
-- **Deprecations:** deprecated methods, such as `exchangeOAuth1Token()` after X retires OAuth 1.0a, are removed only in a major version.
+- **Deprecations:** deprecated methods, such as `exchangeOAuth1Token()` after X retires OAuth 1.0a, are removed only in a release that allows breaking changes.
 - **Not part of the promise:** exception messages, log messages and the exact bytes of request bodies.
 - **PHP versions:** a PHP version is dropped in a minor release once it no longer receives security support from the PHP project. Composer will not install such a release on the older PHP.
 

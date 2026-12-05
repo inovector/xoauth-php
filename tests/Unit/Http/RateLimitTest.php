@@ -57,3 +57,15 @@ it('ignores malformed values', function () {
 
     expect($limit->isEmpty())->toBeTrue();
 });
+
+it('ignores values too large to be real', function () {
+    $limit = RateLimit::fromResponse(new Nyholm\Psr7\Response(429, [
+        'x-rate-limit-limit' => '99999999999999999999',
+        'x-rate-limit-reset' => '99999999999999999999',
+        'retry-after' => '1234567890123456',
+    ]));
+
+    expect($limit->limit)->toBeNull()
+        ->and($limit->resetAt)->toBeNull()
+        ->and($limit->retryAfter)->toBeNull();
+});

@@ -96,7 +96,7 @@ it('rejects an empty access token', function () {
     new AccessToken('');
 })->throws(InvalidArgumentException::class);
 
-it('keeps secrets out of debug output and is not JSON serializable', function () {
+it('keeps secrets out of debug output and JSON', function () {
     $token = new AccessToken('access-secret-value', 'refresh-secret-value', new DateTimeImmutable(TEST_NOW), ['tweet.read']);
 
     $dump = print_r($token, true);
@@ -106,6 +106,37 @@ it('keeps secrets out of debug output and is not JSON serializable', function ()
 
     expect($dump)->not->toContain('access-secret-value')
         ->and($dump)->not->toContain('refresh-secret-value')
-        ->and($dump)->toContain('tweet.read')
-        ->and($token)->not->toBeInstanceOf(JsonSerializable::class);
+        ->and($dump)->toContain('tweet.read');
+
+    $json = json_encode($token, JSON_THROW_ON_ERROR);
+    expect($json)->not->toContain('access-secret-value')
+        ->and($json)->not->toContain('refresh-secret-value')
+        ->and($json)->toContain('tweet.read')
+        ->and(fn() => AccessToken::fromArray(json_decode($json, true)))->toThrow(InvalidArgumentException::class);
 });
+
+it('treats an absurd or non-integer expires_in as unknown instead of failing', function (mixed $expiresIn) {
+    $token = AccessToken::fromTokenResponse(['access_token' => 'a', 'expires_in' => $expiresIn], new DateTimeImmutable(TEST_NOW));
+
+    expect($token->expiresAt)->toBeNull();
+})->with([
+    'PHP_INT_MAX' => [PHP_INT_MAX],
+    'huge digit string' => ['99999999999999999999'],
+    'negative' => [-5],
+    'fraction' => [7200.5],
+    'text' => ['soon'],
+]);
+
+it('accepts an integral float expires_in', function () {
+    $token = AccessToken::fromTokenResponse(['access_token' => 'a', 'expires_in' => 7200.0], new DateTimeImmutable(TEST_NOW));
+
+    expect($token->expiresAt?->getTimestamp())->toBe((new DateTimeImmutable(TEST_NOW))->getTimestamp() + 7200);
+});
+
+it('rejects stored token data with wrongly typed fields', function (string $key, mixed $value) {
+    AccessToken::fromArray(['access_token' => 'a', $key => $value]);
+})->throws(InvalidArgumentException::class)->with([
+    ['refresh_token', 123],
+    ['scope', ['tweet.read']],
+    ['token_type', false],
+]);

@@ -222,3 +222,35 @@ it('logs the request without the query string or token', function () {
 it('keeps the token out of debug output', function () {
     expect(print_r($this->x, true))->not->toContain('user-access-token');
 });
+
+it('keeps query strings and user info out of transport errors and logs', function () {
+    $logger = new ArrayLogger();
+    $this->http->addException(new NetworkException(
+        'cURL error 28: timed out for https://api.x.com/2/users/by?usernames=private-handle',
+        new Request('GET', 'https://api.x.com/2/users/by?usernames=private-handle'),
+    ));
+
+    try {
+        xoauth($this->http, options: new ClientOptions(baseUri: 'https://user:proxy-pass@api.x.com', logger: $logger))
+            ->withToken('t')
+            ->get('users/by', ['usernames' => 'private-handle']);
+        $this->fail('expected TransportException');
+    } catch (TransportException $e) {
+        expect($e->getMessage())->toContain('timed out')
+            ->and($e->getMessage())->not->toContain('private-handle')
+            ->and($e->getMessage())->not->toContain('proxy-pass')
+            ->and($logger->dump())->not->toContain('private-handle')
+            ->and($logger->dump())->not->toContain('proxy-pass');
+    }
+});
+
+it('reports invalid headers as the package InvalidArgumentException', function (array $headers) {
+    $this->x->request('GET', 'users/me', headers: $headers);
+})->throws(InvalidArgumentException::class, 'Invalid request header')->with([
+    'name with a space' => [['Bad Name' => 'v']],
+    'value with CRLF' => [['X-Test' => "a\r\nInjected: 1"]],
+]);
+
+it('reports an invalid raw Content-Type as the package InvalidArgumentException', function () {
+    $this->x->post('tweets', Body::raw("text/plain\r\nX-Injected: 1", 'x'));
+})->throws(InvalidArgumentException::class);

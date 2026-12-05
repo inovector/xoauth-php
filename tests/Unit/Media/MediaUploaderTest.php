@@ -307,8 +307,8 @@ describe('waitUntilProcessed', function () {
         }
     });
 
-    it('gives up after the wait budget', function () {
-        foreach (range(1, 3) as $_) {
+    it('gives up after the wait budget, polling once more with the time left', function () {
+        foreach (range(1, 4) as $_) {
             $this->http->addResponse(jsonResponse(200, loadFixture('media/status-in-progress.json')));
         }
 
@@ -318,8 +318,8 @@ describe('waitUntilProcessed', function () {
         } catch (MediaProcessingException $e) {
             expect($e->timedOut())->toBeTrue()
                 ->and($e->media()->isProcessing())->toBeTrue()
-                ->and($e->getMessage())->toContain('after waiting 11 seconds')
-                ->and(requests($this->http))->toHaveCount(3);
+                ->and($e->getMessage())->toContain('after waiting 12 seconds')
+                ->and(requests($this->http))->toHaveCount(4);
         }
     });
 
@@ -332,3 +332,26 @@ describe('waitUntilProcessed', function () {
         expect(microtime(true) - $started)->toBeGreaterThanOrEqual(0.9);
     });
 });
+
+it('uses the remaining budget when X suggests waiting longer', function () {
+    $this->http->addResponse(jsonResponse(200, loadFixture('media/status-succeeded.json')));
+    $slept = [];
+
+    $media = $this->media->waitUntilProcessed(
+        mediaFrom('{"data":{"id":"1","processing_info":{"state":"pending","check_after_secs":900}}}'),
+        maxWaitSeconds: 600,
+        sleep: function (int $seconds) use (&$slept) {
+            $slept[] = $seconds;
+        },
+    );
+
+    expect($media->isReady())->toBeTrue()->and($slept)->toBe([600]);
+});
+
+it('rejects a negative wait budget', function () {
+    $this->media->waitUntilProcessed(mediaFrom(loadFixture('media/finalize-pending.json')), maxWaitSeconds: -1);
+})->throws(InvalidArgumentException::class);
+
+it('rejects a segment larger than X accepts', function () {
+    $this->media->append('1', 0, str_repeat('x', MediaUploader::MAX_CHUNK_SIZE + 1));
+})->throws(InvalidArgumentException::class, 'at most');

@@ -24,6 +24,9 @@ final class MediaSource
 
     private bool $consumed = false;
 
+    /** True when the stream was opened by spool() and is closed with the source. */
+    private bool $ownsStream = false;
+
     /**
      * @param resource|StreamInterface|null $stream null for a file path, opened on first read
      */
@@ -36,7 +39,7 @@ final class MediaSource
         if ($size < 1) {
             throw new InvalidArgumentException('Media must not be empty.');
         }
-        if (preg_match('#^[\w.+-]+/[\w.+-]+$#', $mimeType) !== 1) {
+        if (preg_match('#^[\w.+-]+/[\w.+-]+$#D', $mimeType) !== 1) {
             throw new InvalidArgumentException(sprintf('"%s" is not a valid MIME type.', $mimeType));
         }
     }
@@ -82,6 +85,9 @@ final class MediaSource
                 throw new InvalidArgumentException('The stream size is unknown: pass $size, or use MediaSource::spool().');
             }
             $size = $stat['size'] - $position;
+            if ($size < 0) {
+                throw new InvalidArgumentException('The stream is positioned past its end.');
+            }
         }
 
         return new self($resource, $size, $mimeType);
@@ -120,25 +126,27 @@ final class MediaSource
             throw new MediaReadException('Cannot open a temporary stream.');
         }
 
-        if ($stream instanceof StreamInterface) {
-            while (! $stream->eof()) {
-                $chunk = $stream->read(1024 * 1024);
-                if ($chunk === '') {
-                    break;
-                }
-                fwrite($temp, $chunk);
-            }
-        } elseif (is_resource($stream)) {
-            if (stream_copy_to_stream($stream, $temp) === false) {
-                throw new MediaReadException('Cannot copy the stream.');
-            }
-        } else {
+        if (! $stream instanceof StreamInterface && ! is_resource($stream)) {
+            fclose($temp);
             throw new InvalidArgumentException('Expected a stream resource or a PSR-7 stream.');
         }
 
-        rewind($temp);
+        try {
+            while (($chunk = self::readFrom($stream, 1024 * 1024)) !== '') {
+                if (fwrite($temp, $chunk) !== strlen($chunk)) {
+                    throw new MediaReadException('Cannot write to the temporary stream: is the disk full?');
+                }
+            }
+            rewind($temp);
 
-        return self::fromResource($temp, $mimeType);
+            $source = self::fromResource($temp, $mimeType);
+        } catch (\Throwable $e) {
+            fclose($temp);
+            throw $e;
+        }
+        $source->ownsStream = true;
+
+        return $source;
     }
 
     /**
@@ -203,6 +211,9 @@ final class MediaSource
             fclose($this->resource);
             $this->resource = null;
         }
+        if ($this->ownsStream && is_resource($this->stream)) {
+            fclose($this->stream);
+        }
     }
 
     public function filename(): string
@@ -212,21 +223,58 @@ final class MediaSource
 
     private function readRaw(int $length): string
     {
-        if ($this->stream instanceof StreamInterface) {
-            return $this->stream->read($length);
-        }
+        return self::readFrom($this->stream ?? $this->open(), $length);
+    }
 
-        $handle = $this->stream ?? $this->open();
-        if (feof($handle)) {
-            return '';
-        }
+    /**
+     * Reads up to $length bytes, '' only at the end of the stream. A stream with no data yet
+     * (non-blocking, or a slow network) is waited for, up to default_socket_timeout seconds.
+     *
+     * @param resource|StreamInterface $stream
+     *
+     * @throws MediaReadException when the stream cannot be read or stays silent too long
+     */
+    private static function readFrom(mixed $stream, int $length): string
+    {
+        $length = max(1, $length);
+        $deadline = null;
 
-        $chunk = fread($handle, max(1, $length));
-        if ($chunk === false) {
-            throw new MediaReadException('Cannot read the media.');
-        }
+        while (true) {
+            if ($stream instanceof StreamInterface) {
+                try {
+                    $chunk = $stream->read($length);
+                    $ended = $chunk === '' && $stream->eof();
+                } catch (\RuntimeException $e) {
+                    throw new MediaReadException('Cannot read the media: ' . $e->getMessage(), 0, $e);
+                }
+            } else {
+                if (! is_resource($stream)) {
+                    throw new MediaReadException('Cannot read the media: the stream was closed.');
+                }
+                if (feof($stream)) {
+                    return '';
+                }
+                $chunk = fread($stream, $length);
+                if ($chunk === false) {
+                    throw new MediaReadException('Cannot read the media.');
+                }
+                if ($chunk === '' && stream_get_meta_data($stream)['timed_out']) {
+                    throw new MediaReadException('Timed out reading the media.');
+                }
+                $ended = $chunk === '' && feof($stream);
+            }
 
-        return $chunk;
+            if ($chunk !== '' || $ended) {
+                return $chunk;
+            }
+
+            // No data yet, but not the end either: wait for more.
+            $deadline ??= microtime(true) + max(1, (int) ini_get('default_socket_timeout'));
+            if (microtime(true) >= $deadline) {
+                throw new MediaReadException('Timed out waiting for the media stream to send data.');
+            }
+            usleep(10_000);
+        }
     }
 
     /**

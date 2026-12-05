@@ -30,7 +30,7 @@ All API errors carry the full response:
 
 ```php
 try {
-    $user->get('tweets/1');
+    $user->post('tweets', ['text' => 'Hi']);
 } catch (ApiException $e) {
     $e->status();          // HTTP status
     $e->problemType();     // e.g. "resource-not-found", "missing-scopes", "client-forbidden"
@@ -76,7 +76,7 @@ The package never retries on its own. If you want retries, add them to your PSR-
 
 ## Partial errors
 
-Some requests partially succeed. X returns HTTP 200 with both `data` and `errors`, for example when one ID in a batch lookup doesn't exist. These **don't throw**:
+Some requests partially succeed. X returns HTTP 200 with both `data` and `errors`, for example when one ID in a batch lookup doesn't exist. These **don't throw**. A lookup of a single resource that doesn't exist, such as `GET /2/tweets/:id`, can also come back as HTTP 200 with only `errors`, so check `data()` rather than relying on `NotFoundException`:
 
 ```php
 $response = $user->get('tweets', ['ids' => ['123', '456']]);
@@ -127,4 +127,10 @@ Pass a PSR-3 logger in `ClientOptions` to get one debug entry per request, with:
 - the status and duration
 - the `x-request-id`
 
-Transport failures are logged as warnings. The package never logs tokens, secrets, headers, query strings or bodies.
+Transport failures are logged as warnings. The package never logs tokens, secrets, headers, query strings or bodies. Query strings and user info are also removed from the HTTP client's error message, in the log and in `TransportException`.
+
+## Exceptions and secrets
+
+- `response()->request()` on an `ApiException` is the request as sent, with its `Authorization` header. `var_dump()` and `print_r()` of a `Response` show only the method, URL without query, status and request ID.
+- For the OAuth endpoints (token, revoke, app-only token), `OAuthException::response()->request()` and `TransportException::request()` return a copy **without** the `Authorization` header and **without** the body, because they hold your client secret and the user's codes and tokens.
+- Methods that take secrets mark them `#[\SensitiveParameter]`, so they don't appear in stack traces.

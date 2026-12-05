@@ -70,9 +70,12 @@ final class Transport
     }
 
     /**
+     * @param bool $sensitive the request carries client credentials or tokens in its headers or body
+     *                        (OAuth endpoints): the Response and any exception keep a copy without them
+     *
      * @throws TransportException
      */
-    public function send(RequestInterface $request): Response
+    public function send(RequestInterface $request, bool $sensitive = false): Response
     {
         $started = hrtime(true);
 
@@ -82,10 +85,10 @@ final class Transport
             $this->logger?->warning('X API request failed', [
                 'method' => $request->getMethod(),
                 'url' => self::safeUrl($request),
-                'error' => $e->getMessage(),
+                'error' => self::redact($e->getMessage()),
             ]);
 
-            throw new TransportException($request, $e);
+            throw new TransportException($sensitive ? $this->redacted($request) : $request, $e);
         }
 
         $this->logger?->debug('X API request', [
@@ -96,7 +99,26 @@ final class Transport
             'request_id' => $psrResponse->getHeaderLine('x-request-id'),
         ]);
 
-        return new Response($request, $psrResponse);
+        return new Response($sensitive ? $this->redacted($request) : $request, $psrResponse);
+    }
+
+    /**
+     * Removes query strings and user info from URLs inside a message, e.g. a PSR-18 client's error.
+     */
+    public static function redact(string $message): string
+    {
+        return (string) preg_replace(
+            ['#(\b[a-z][a-z0-9+.\-]*://)[^/\s@]*@#i', '#(\b[a-z][a-z0-9+.\-]*://[^\s?\#]*)\?[^\s\#]*#i'],
+            ['$1', '$1'],
+            $message,
+        );
+    }
+
+    private function redacted(RequestInterface $request): RequestInterface
+    {
+        return $request
+            ->withoutHeader('Authorization')
+            ->withBody($this->streamFactory->createStream(''));
     }
 
     /**

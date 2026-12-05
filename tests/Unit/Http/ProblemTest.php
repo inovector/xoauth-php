@@ -66,3 +66,18 @@ it('parses once', function () {
 
     expect($response->problem())->toBe($response->problem());
 });
+
+it('reads extension fields from the errors entry the problem came from', function () {
+    $problem = problemOf('{"errors":[{"type":"https://api.x.com/2/problems/missing-scopes","title":"Forbidden","missing_scopes":["media.write"]}],"top":"level"}', 403);
+
+    expect($problem?->name())->toBe('missing-scopes')
+        ->and($problem?->get('missing_scopes'))->toBe(['media.write'])
+        ->and($problem?->get('top'))->toBe('level');
+});
+
+it('keeps the extension fields of an errors entry that only has a message', function () {
+    $problem = problemOf('{"errors":[{"message":"Too many","code":88}]}', 429);
+
+    expect($problem?->detail)->toBe('Too many')
+        ->and($problem?->get('code'))->toBe(88);
+});

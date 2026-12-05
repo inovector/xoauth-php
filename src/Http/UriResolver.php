@@ -53,6 +53,21 @@ final class UriResolver
         return $queryString === '' ? $url : $url . '?' . $queryString;
     }
 
+    /**
+     * @param array<string, int|string> $parts from parse_url()
+     */
+    private static function port(array $parts): ?int
+    {
+        $port = $parts['port'] ?? null;
+        $default = match (strtolower((string) ($parts['scheme'] ?? ''))) {
+            'https' => 443,
+            'http' => 80,
+            default => null,
+        };
+
+        return $port === null || $port === $default ? null : (int) $port;
+    }
+
     private static function assertSameApi(string $baseUri, string $url): void
     {
         $base = parse_url($baseUri);
@@ -61,9 +76,10 @@ final class UriResolver
         $same = is_array($base) && is_array($target)
             && strtolower($base['scheme'] ?? '') === strtolower($target['scheme'] ?? '')
             && strtolower($base['host'] ?? '') === strtolower($target['host'] ?? '')
-            && ($base['port'] ?? null) === ($target['port'] ?? null)
+            && self::port($base) === self::port($target)
             && ! isset($target['user'])
-            && str_starts_with($target['path'] ?? '/', rtrim($base['path'] ?? '', '/') . '/');
+            && str_starts_with($target['path'] ?? '/', rtrim($base['path'] ?? '', '/') . '/')
+            && ! in_array('..', explode('/', rawurldecode($target['path'] ?? '')), true);
 
         if (! $same) {
             throw new InvalidArgumentException(sprintf(

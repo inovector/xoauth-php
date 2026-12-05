@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Inovector\XOAuth\OAuth2;
 
+use Inovector\XOAuth\Exception\InvalidArgumentException;
+
 /**
  * OAuth 2.0 scopes documented by X.
  *
@@ -49,17 +51,25 @@ enum Scope: string
     case AdsWrite = 'ads.write';
 
     /**
-     * @param iterable<Scope|string> $scopes
+     * @param iterable<mixed> $scopes Scope cases or strings; a string may hold several space-separated scopes
      *
      * @return list<string> unique, non-empty scope strings in the order given
+     *
+     * @throws InvalidArgumentException for a value that is neither a Scope nor a string
      */
     public static function normalize(iterable $scopes): array
     {
         $result = [];
         foreach ($scopes as $scope) {
-            $value = trim($scope instanceof self ? $scope->value : $scope);
-            if ($value !== '' && ! in_array($value, $result, true)) {
-                $result[] = $value;
+            if (! $scope instanceof self && ! is_string($scope)) {
+                throw new InvalidArgumentException(sprintf('A scope must be a Scope or a string, got %s.', get_debug_type($scope)));
+            }
+
+            $values = $scope instanceof self ? [$scope->value] : preg_split('/\s+/', $scope, -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($values ?: [] as $value) {
+                if (! in_array($value, $result, true)) {
+                    $result[] = $value;
+                }
             }
         }
 

@@ -94,7 +94,7 @@ final class MediaUploader
 
     /**
      * Uploads with initialize, append (one multipart request per chunk) and finalize. Memory use
-     * stays around one chunk whatever the file size.
+     * stays at a few times the chunk size, whatever the file size.
      *
      * @param list<string> $additionalOwners
      * @param int          $chunkSize        bytes per segment, up to 8 MB
@@ -109,7 +109,7 @@ final class MediaUploader
         if ($chunkSize < 1 || $chunkSize > self::MAX_CHUNK_SIZE) {
             throw new InvalidArgumentException(sprintf('The chunk size must be between 1 and %d bytes.', self::MAX_CHUNK_SIZE));
         }
-        if ((int) ceil($source->size / $chunkSize) > self::MAX_SEGMENTS) {
+        if (intdiv($source->size + $chunkSize - 1, $chunkSize) > self::MAX_SEGMENTS) {
             throw new InvalidArgumentException(sprintf('X accepts at most %d segments; use a larger chunk size.', self::MAX_SEGMENTS));
         }
 
@@ -174,6 +174,9 @@ final class MediaUploader
         }
         if ($chunk === '') {
             throw new InvalidArgumentException('A segment must not be empty.');
+        }
+        if (strlen($chunk) > self::MAX_CHUNK_SIZE) {
+            throw new InvalidArgumentException(sprintf('A segment must be at most %d bytes.', self::MAX_CHUNK_SIZE));
         }
 
         return $this->client->post(
@@ -264,6 +267,10 @@ final class MediaUploader
      */
     public function waitUntilProcessed(UploadedMedia|string $media, int $maxWaitSeconds = 600, ?Closure $sleep = null): UploadedMedia
     {
+        if ($maxWaitSeconds < 0) {
+            throw new InvalidArgumentException('maxWaitSeconds must not be negative.');
+        }
+
         $media = is_string($media) ? $this->status($media) : $media;
         $sleep ??= static function (int $seconds): void {
             sleep($seconds);
@@ -278,8 +285,8 @@ final class MediaUploader
                 return $media;
             }
 
-            $delay = max(1, $media->processing->checkAfterSecs ?? 1);
-            if ($waited + $delay > $maxWaitSeconds) {
+            $remaining = $maxWaitSeconds - $waited;
+            if ($remaining <= 0) {
                 throw new MediaProcessingException(
                     sprintf('Media %s was still processing after waiting %d seconds.', $media->id, $waited),
                     $media,
@@ -287,6 +294,8 @@ final class MediaUploader
                 );
             }
 
+            // X's suggestion, but never past the budget: check once more before giving up
+            $delay = min(max(1, $media->processing->checkAfterSecs ?? 1), $remaining);
             $sleep($delay);
             $waited += $delay;
             $media = $this->status($media->id);

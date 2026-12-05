@@ -26,6 +26,8 @@ final class Response
 
     private ?Problem $problem = null;
 
+    private ?string $body = null;
+
     public function __construct(
         private readonly RequestInterface $request,
         private readonly ResponseInterface $response,
@@ -59,11 +61,11 @@ final class Response
     }
 
     /**
-     * The raw body.
+     * The raw body. Read once and kept, so a non-seekable stream can be read again.
      */
     public function body(): string
     {
-        return (string) $this->response->getBody();
+        return $this->body ??= (string) $this->response->getBody();
     }
 
     /**
@@ -175,6 +177,20 @@ final class Response
     public function psrResponse(): ResponseInterface
     {
         return $this->response;
+    }
+
+    /**
+     * Keeps credentials out of var_dump() and print_r(): the request carries the Authorization header.
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'request' => $this->request->getMethod() . ' ' . (string) $this->request->getUri()->withQuery('')->withUserInfo(''),
+            'status' => $this->status(),
+            'requestId' => $this->requestId(),
+        ];
     }
 
     /**

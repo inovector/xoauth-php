@@ -48,6 +48,8 @@ it('refuses to send credentials to another host', function (string $baseUri, str
     'userinfo' => ['https://api.x.com', 'https://user@api.x.com/2/users/me'],
     'outside base path' => ['https://proxy.test/x', 'https://proxy.test/other/2/users/me'],
     'base path prefix trick' => ['https://proxy.test/x', 'https://proxy.test/xy/2/users/me'],
+    'dot segment out of base path' => ['https://proxy.test/x', 'https://proxy.test/x/../admin'],
+    'encoded dot segment' => ['https://proxy.test/x', 'https://proxy.test/x/%2e%2e/admin'],
 ])->throws(InvalidArgumentException::class, 'refusing to send credentials');
 
 it('does not echo the query string of a refused URL', function () {
@@ -61,3 +63,13 @@ it('does not echo the query string of a refused URL', function () {
 it('rejects an empty path', function (string $path) {
     UriResolver::resolve('https://api.x.com', $path, []);
 })->with(['', '   '])->throws(InvalidArgumentException::class);
+
+it('treats an explicit default port as the same host', function () {
+    expect(UriResolver::resolve('https://api.x.com', 'https://api.x.com:443/2/users/me', []))
+        ->toBe('https://api.x.com:443/2/users/me');
+});
+
+it('leaves out empty lists', function () {
+    expect(UriResolver::resolve('https://api.x.com', 'tweets', ['ids' => [], 'expansions' => ['author_id']]))
+        ->toBe('https://api.x.com/2/tweets?expansions=author_id');
+});

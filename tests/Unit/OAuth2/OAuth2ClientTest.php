@@ -404,3 +404,71 @@ describe('configuration', function () {
             ->and(print_r($x->oauth2(), true))->toContain('confidential');
     });
 });
+
+/**
+ * The arguments of the package's own stack frames, as an error tracker would collect them.
+ */
+function packageTraceArgs(Throwable $e): string
+{
+    $frames = array_filter($e->getTrace(), static fn(array $frame): bool => str_starts_with($frame['class'] ?? '', 'Inovector\\XOAuth\\'));
+
+    return print_r(array_map(static fn(array $frame): array => $frame['args'] ?? [], $frames), true);
+}
+
+it('rejects scopes that are not strings or Scope cases', function () {
+    xoauth($this->http)->oauth2()->authorizationRequest('https://example.com/cb', [Scope::TweetRead, null]);
+})->throws(InvalidArgumentException::class, 'A scope must be a Scope or a string, got null.');
+
+it('splits a space-separated scope string', function () {
+    $auth = xoauth($this->http)->oauth2()->authorizationRequest('https://example.com/cb', ['tweet.read  users.read', Scope::UsersRead]);
+
+    expect($auth->scopes)->toBe(['tweet.read', 'users.read']);
+});
+
+it('keeps client credentials and tokens out of OAuth exceptions', function () {
+    $this->http->addResponse(jsonResponse(400, '{"error":"invalid_request","error_description":"Value passed for the token was invalid."}'));
+
+    try {
+        xoauth($this->http)->oauth2()->refresh('refresh-secret-value');
+        $this->fail('expected InvalidGrantException');
+    } catch (InvalidGrantException $e) {
+        $request = $e->response()->request();
+        expect($request->hasHeader('Authorization'))->toBeFalse()
+            ->and((string) $request->getBody())->toBe('')
+            ->and((string) $request->getUri())->toBe('https://api.x.com/2/oauth2/token')
+            ->and(packageTraceArgs($e))->not->toContain('refresh-secret-value')
+            ->and(packageTraceArgs($e))->not->toContain('client-secret')
+            ->and(print_r($e->response(), true))->not->toContain(base64_encode('client-id:client-secret'));
+    }
+
+    // what was sent still carried them
+    expect(lastRequest($this->http)->getHeaderLine('Authorization'))->toStartWith('Basic ')
+        ->and(formParams(lastRequest($this->http))['refresh_token'])->toBe('refresh-secret-value');
+});
+
+it('keeps the OAuth 1.0a secret out of exception traces', function () {
+    $previous = ini_set('zend.exception_ignore_args', '0');
+    $this->http->addResponse(jsonResponse(400, '{"error":"invalid_grant"}'));
+
+    try {
+        xoauth($this->http)->oauth2()->exchangeOAuth1Token('oauth1-token', 'oauth1-secret-value');
+        $this->fail('expected InvalidGrantException');
+    } catch (InvalidGrantException $e) {
+        expect(packageTraceArgs($e))->not->toContain('oauth1-secret-value')
+            ->and(packageTraceArgs($e))->toContain('SensitiveParameterValue');
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $previous);
+    }
+});
+
+it('keeps credentials out of transport exceptions from OAuth endpoints', function () {
+    $this->http->addException(new NetworkException('timeout', new Request('POST', 'https://api.x.com/2/oauth2/token')));
+
+    try {
+        xoauth($this->http)->oauth2()->exchangeCode('code', str_repeat('v', 43), 'https://example.com/cb');
+        $this->fail('expected TransportException');
+    } catch (TransportException $e) {
+        expect($e->request()->hasHeader('Authorization'))->toBeFalse()
+            ->and((string) $e->request()->getBody())->toBe('');
+    }
+});

@@ -98,7 +98,7 @@ X sets these limits on the exchange:
 - **Rate limit: 10,000 requests per 15 minutes per app per source IP.** That's roughly one million users per day per worker IP. Throttle parallel workers and back off on 429.
 - **One job at a time.** Never run two exchange jobs over the same users at the same time.
 
-`exchangeOAuth1Token()` is marked `@deprecated` because X switches the exchange off on 31 January 2027. It will be removed in 2.0. It doesn't emit runtime deprecation notices, so a large migration job won't flood your logs.
+`exchangeOAuth1Token()` is marked `@deprecated` because X switches the exchange off on 31 January 2027. It will be removed after that date, in a release that allows breaking changes. It doesn't emit runtime deprecation notices, so a large migration job won't flood your logs.
 
 A complete batch script is in [`examples/exchange-oauth1-tokens.php`](../examples/exchange-oauth1-tokens.php).
 

@@ -148,3 +148,95 @@ it('reports a file that disappears before it is read', function () {
 
     $source->contents();
 })->throws(MediaReadException::class, 'Cannot open');
+
+/**
+ * A non-blocking pipe that sends "abc", pauses, then sends "def".
+ *
+ * @return array{0: resource, 1: resource} the pipe and the process
+ */
+function slowNonBlockingPipe(): array
+{
+    $process = proc_open(
+        [PHP_BINARY, '-r', 'echo "abc"; flush(); usleep(300000); echo "def";'],
+        [1 => ['pipe', 'w']],
+        $pipes,
+    );
+    if (! is_resource($process)) {
+        throw new RuntimeException('Cannot start the helper process.');
+    }
+    stream_set_blocking($pipes[1], false);
+
+    return [$pipes[1], $process];
+}
+
+it('waits for a non-blocking stream instead of treating a pause as the end', function () {
+    [$pipe, $process] = slowNonBlockingPipe();
+
+    $source = MediaSource::fromResource($pipe, 'video/mp4', size: 6);
+
+    expect($source->read(6, 0))->toBe('abcdef');
+    proc_close($process);
+});
+
+it('spools a non-blocking stream completely', function () {
+    [$pipe, $process] = slowNonBlockingPipe();
+
+    $source = MediaSource::spool($pipe, 'video/mp4');
+
+    expect($source->size)->toBe(6)
+        ->and($source->contents())->toBe('abcdef');
+    proc_close($process);
+});
+
+it('reports a stream that stays silent past the socket timeout', function () {
+    $process = proc_open([PHP_BINARY, '-r', 'sleep(3);'], [1 => ['pipe', 'w']], $pipes);
+    stream_set_blocking($pipes[1], false);
+    $previous = ini_set('default_socket_timeout', '1');
+
+    try {
+        MediaSource::fromResource($pipes[1], 'video/mp4', size: 6)->read(6, 0);
+    } finally {
+        ini_set('default_socket_timeout', (string) $previous);
+        proc_terminate($process);
+        proc_close($process);
+    }
+})->throws(MediaReadException::class, 'Timed out');
+
+it('closes the temporary stream of a spooled source', function () {
+    $source = MediaSource::spool(Stream::create('hello'), 'video/mp4');
+    $temp = (fn() => $this->stream)->call($source);
+
+    $source->close();
+
+    expect(is_resource($temp))->toBeFalse();
+});
+
+it('rejects a MIME type with a trailing newline', function () {
+    MediaSource::fromPath(tempFile('x'), "image/png\n");
+})->throws(InvalidArgumentException::class, 'not a valid MIME type');
+
+it('reports a resource closed before it is read', function () {
+    $handle = fopen('php://memory', 'r+');
+    fwrite($handle, 'hello');
+    rewind($handle);
+    $source = MediaSource::fromResource($handle, 'video/mp4');
+    fclose($handle);
+
+    $source->read(5, 0);
+})->throws(MediaReadException::class, 'the stream was closed');
+
+it('reports a PSR-7 stream that fails to read', function () {
+    $stream = Stream::create('hello');
+    $source = MediaSource::fromStream($stream, 'video/mp4');
+    $stream->detach();
+
+    $source->read(5, 0);
+})->throws(MediaReadException::class, 'Cannot read the media');
+
+it('rejects a resource positioned past its end', function () {
+    $handle = fopen('php://memory', 'r+');
+    fwrite($handle, 'hello');
+    fseek($handle, 10);
+
+    MediaSource::fromResource($handle, 'video/mp4');
+})->throws(InvalidArgumentException::class, 'past its end');

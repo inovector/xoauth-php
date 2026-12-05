@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Inovector\XOAuth\Exception\InvalidArgumentException;
+use JsonSerializable;
 use SensitiveParameter;
 
 /**
@@ -16,11 +17,14 @@ use SensitiveParameter;
  * X refresh tokens are single-use: after refresh() the old refresh token stops working, so persist
  * the new AccessToken before using it.
  *
- * This class deliberately does not implement JsonSerializable, so a token never ends up in a log
- * or an API response by accident. Persist it with toArray() / fromArray().
+ * json_encode(), var_dump() and print_r() show the token with its secrets redacted, so a token never
+ * ends up in a log or an API response by accident. Persist it with toArray() / fromArray().
  */
-final readonly class AccessToken
+final readonly class AccessToken implements JsonSerializable
 {
+    /** Longest accepted lifetime, ten years. Larger values from a token response are treated as unknown. */
+    private const int MAX_EXPIRES_IN = 315_360_000;
+
     /**
      * @param list<string> $scopes
      */
@@ -52,8 +56,7 @@ final readonly class AccessToken
             throw new InvalidArgumentException('The token response has no access_token.');
         }
 
-        $expiresIn = $payload['expires_in'] ?? null;
-        $expiresIn = is_int($expiresIn) || (is_string($expiresIn) && ctype_digit($expiresIn)) ? (int) $expiresIn : null;
+        $expiresIn = self::seconds($payload['expires_in'] ?? null);
 
         $refreshToken = $payload['refresh_token'] ?? null;
         $scope = $payload['scope'] ?? '';
@@ -127,6 +130,11 @@ final readonly class AccessToken
         if ($expiresAt !== null && ! is_int($expiresAt)) {
             throw new InvalidArgumentException('Token data "expires_at" must be a Unix timestamp or null.');
         }
+        foreach (['refresh_token' => $refreshToken, 'scope' => $scope, 'token_type' => $tokenType] as $key => $value) {
+            if ($value !== null && ! is_string($value)) {
+                throw new InvalidArgumentException(sprintf('Token data "%s" must be a string or null, got %s.', $key, get_debug_type($value)));
+            }
+        }
 
         return new self(
             accessToken: $accessToken,
@@ -135,6 +143,16 @@ final readonly class AccessToken
             scopes: is_string($scope) ? Scope::normalize(explode(' ', $scope)) : [],
             tokenType: is_string($tokenType) && $tokenType !== '' ? $tokenType : 'bearer',
         );
+    }
+
+    /**
+     * The redacted view, for logs and debugging. It cannot be read back: store toArray() instead.
+     *
+     * @return array<string, mixed>
+     */
+    public function jsonSerialize(): array
+    {
+        return $this->__debugInfo();
     }
 
     /**
@@ -149,6 +167,20 @@ final readonly class AccessToken
             'scopes' => $this->scopes,
             'tokenType' => $this->tokenType,
         ];
+    }
+
+    /**
+     * expires_in as whole seconds: an int, an integral float or a digit string, within MAX_EXPIRES_IN.
+     */
+    private static function seconds(mixed $value): ?int
+    {
+        if (is_string($value) && ctype_digit($value) && strlen($value) <= 12) {
+            $value = (int) $value;
+        } elseif (is_float($value) && $value >= 0 && $value <= self::MAX_EXPIRES_IN && floor($value) === $value) {
+            $value = (int) $value;
+        }
+
+        return is_int($value) && $value >= 0 && $value <= self::MAX_EXPIRES_IN ? $value : null;
     }
 
     private static function utc(DateTimeInterface $time): DateTimeImmutable

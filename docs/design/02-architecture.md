@@ -219,7 +219,7 @@ $r = $x->withToken($token)->post('tweets', ['text' => 'hi']);
 $r->status();
 ```
 
-`exchangeOAuth1Token()` is marked `@deprecated` from day one and will be removed in 2.0, because X switches the exchange off on 31 Jan 2027.
+`exchangeOAuth1Token()` is marked `@deprecated` from day one and will be removed after that date, in a release that allows breaking changes, because X switches the exchange off on 31 Jan 2027.
 
 ## 4. The HTTP core
 
@@ -238,7 +238,7 @@ $r->status();
 - `AccessToken` is a readonly class with these members:
   - `accessToken`, `?refreshToken`, `?expiresAt` (computed from `expires_in` and the PSR-20 clock), `scopes` (a list of strings) and `tokenType`
   - `isExpired(int $leewaySeconds = 0)`, `hasScope(Scope|string)`, `toArray()` and `fromArray()`
-  - It deliberately does not implement `JsonSerializable`, so a token never ends up in a log or an API response by accident. Persisting it is an explicit `toArray()`. `__debugInfo()` masks the secrets.
+  - `json_encode()`, `var_dump()` and `print_r()` show a redacted view (`jsonSerialize()` and `__debugInfo()`), so a token never ends up in a log or an API response by accident. The redacted JSON can't be read back. Persisting it is an explicit `toArray()`.
 - **No auto-refresh, no locking, no storage.** The package offers `refresh()`; the application decides when to call it. The refresh guide will recommend one of three serialization patterns:
   - a per-user mutex (Redis `SET NX PX` or a DB advisory lock) around "reload token → refresh if still expired → save"
   - a single refresh worker per user
@@ -279,7 +279,7 @@ XOAuthException (interface)
   - Chunked for everything else, including GIFs, following F-5.2.
   - `uploadSimple()` and `uploadChunked()` force one strategy.
 - **Chunked upload** sends initialize as JSON, then append as **multipart with raw bytes**. There is no base64, unlike abraham; that saves 33 % of the bandwidth and allows larger segments. Chunks default to **4 MiB** (configurable, up to 8 MB).
-- **Memory.** The source is read one chunk at a time, so peak memory is about one chunk regardless of file size.
+- **Memory.** The source is read one chunk at a time, so peak memory is a few times the chunk size regardless of file size.
 - **Status** sends `GET /2/media/upload?media_id=…&command=STATUS`. A response with no `processing_info` means the media is ready (F-5.5).
 - **`MediaSource` and size.** `total_bytes` must be known up front. `fromPath()` uses `filesize()` and `fromStream()` uses `getSize()`. If the size is unknown, as with non-seekable remote streams, it must be passed explicitly, or the stream is spooled to `php://temp` (opt-in, so memory use is never a surprise).
 - **Auth.** Media requests use whatever auth the client has. App-only bearer tokens get a clear `ForbiddenException` from X (F-5.7). There is no client-side pre-check, so X stays the source of truth.

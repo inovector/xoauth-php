@@ -113,3 +113,90 @@ it('parses the rate limit once', function () {
     expect($response->rateLimit())->toBe($response->rateLimit())
         ->and($response->rateLimit()->remaining)->toBe(5);
 });
+
+it('reads a non-seekable body once and keeps it', function () {
+    $stream = Nyholm\Psr7\Stream::create(fopen('php://memory', 'r+'));
+    $stream->write('{"title":"Bad"}');
+    $stream->rewind();
+    $nonSeekable = new class ($stream) implements Psr\Http\Message\StreamInterface {
+        public function __construct(private Psr\Http\Message\StreamInterface $inner) {}
+        public function __toString(): string
+        {
+            return $this->inner->getContents();
+        }
+        public function close(): void
+        {
+            $this->inner->close();
+        }
+        public function detach()
+        {
+            return $this->inner->detach();
+        }
+        public function getSize(): ?int
+        {
+            return null;
+        }
+        public function tell(): int
+        {
+            return $this->inner->tell();
+        }
+        public function eof(): bool
+        {
+            return $this->inner->eof();
+        }
+        public function isSeekable(): bool
+        {
+            return false;
+        }
+        public function seek(int $offset, int $whence = SEEK_SET): void
+        {
+            throw new RuntimeException('not seekable');
+        }
+        public function rewind(): void
+        {
+            throw new RuntimeException('not seekable');
+        }
+        public function isWritable(): bool
+        {
+            return false;
+        }
+        public function write(string $string): int
+        {
+            throw new RuntimeException('read-only');
+        }
+        public function isReadable(): bool
+        {
+            return true;
+        }
+        public function read(int $length): string
+        {
+            return $this->inner->read($length);
+        }
+        public function getContents(): string
+        {
+            return $this->inner->getContents();
+        }
+        public function getMetadata(?string $key = null)
+        {
+            return $this->inner->getMetadata($key);
+        }
+    };
+    $response = new Response(new Request('GET', 'https://api.x.com/2/x'), (new PsrResponse(400))->withBody($nonSeekable));
+
+    expect($response->json('title'))->toBe('Bad')
+        ->and($response->body())->toBe('{"title":"Bad"}')
+        ->and($response->object()->title)->toBe('Bad');
+});
+
+it('keeps the Authorization header out of debug output', function () {
+    $response = new Response(
+        new Request('GET', 'https://api.x.com/2/users/me?secret=1', ['Authorization' => 'Bearer bearer-secret-value']),
+        new PsrResponse(200, ['x-request-id' => 'abc'], '{}'),
+    );
+
+    $dump = print_r($response, true);
+    expect($dump)->not->toContain('bearer-secret-value')
+        ->and($dump)->not->toContain('secret=1')
+        ->and($dump)->toContain('GET https://api.x.com/2/users/me')
+        ->and($dump)->toContain('abc');
+});

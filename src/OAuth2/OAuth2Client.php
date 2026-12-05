@@ -193,7 +193,7 @@ final class OAuth2Client
      * new pair and invalidates the previous one. X limits this to 10,000 requests per 15 minutes
      * per app per source IP, and switches it off when OAuth 1.0a is retired on 31 January 2027.
      *
-     * @deprecated X retires OAuth 1.0a, and this exchange, on 31 January 2027. Will be removed in 2.0.
+     * @deprecated X retires OAuth 1.0a, and this exchange, on 31 January 2027. Will be removed after that date, in a release that allows breaking changes.
      *
      * @param iterable<Scope|string>|null $scopes narrow the granted scopes; null keeps everything the
      *                                            OAuth 1.0a permission level maps to
@@ -248,6 +248,7 @@ final class OAuth2Client
             $this->transport
                 ->createFormRequest('POST', $this->options->baseUri . self::APP_ONLY_TOKEN_PATH, ['grant_type' => 'client_credentials'])
                 ->withHeader('Authorization', self::basic($consumerKey, $consumerSecret)),
+            sensitive: true,
         );
 
         if (! $response->isSuccessful()) {
@@ -279,6 +280,7 @@ final class OAuth2Client
             $this->transport
                 ->createFormRequest('POST', $this->options->baseUri . self::APP_ONLY_INVALIDATE_PATH, ['access_token' => $bearerToken])
                 ->withHeader('Authorization', self::basic($consumerKey, $consumerSecret)),
+            sensitive: true,
         );
 
         if (! $response->isSuccessful()) {
@@ -301,12 +303,13 @@ final class OAuth2Client
     /**
      * @param array<string, string> $params
      */
-    private function requestToken(array $params): AccessToken
+    private function requestToken(#[SensitiveParameter] array $params): AccessToken
     {
+        $grantType = $params['grant_type'];
         $response = $this->sendClientRequest(self::TOKEN_PATH, $params);
 
         if (! $response->isSuccessful()) {
-            throw $this->oauthException($response, $params['grant_type']);
+            throw $this->oauthException($response, $grantType);
         }
 
         $payload = $response->json();
@@ -327,7 +330,7 @@ final class OAuth2Client
      *
      * @param array<string, string> $params
      */
-    private function sendClientRequest(string $path, array $params): Response
+    private function sendClientRequest(string $path, #[SensitiveParameter] array $params): Response
     {
         $clientId = $this->requireClientId();
 
@@ -341,7 +344,7 @@ final class OAuth2Client
             $request = $request->withHeader('Authorization', self::basic($clientId, $this->clientSecret));
         }
 
-        return $this->transport->send($request);
+        return $this->transport->send($request, sensitive: true);
     }
 
     private function oauthException(Response $response, ?string $grantType): OAuthException
@@ -396,7 +399,7 @@ final class OAuth2Client
         return $this->clientId;
     }
 
-    private static function basic(string $username, string $password): string
+    private static function basic(string $username, #[SensitiveParameter] string $password): string
     {
         return 'Basic ' . base64_encode(rawurlencode($username) . ':' . rawurlencode($password));
     }

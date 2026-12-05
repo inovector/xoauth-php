@@ -66,3 +66,12 @@ it('uses the system clock in UTC by default', function () {
     expect($token->expiresAt?->getTimezone()->getName())->toBe('UTC')
         ->and($token->expiresAt?->getTimestamp())->toBeGreaterThan(time() + 7100);
 });
+
+it('rejects a base URI with a query, a fragment or the /2 version path', function (string $baseUri) {
+    new ClientOptions(baseUri: $baseUri);
+})->throws(InvalidArgumentException::class)->with([
+    'query' => ['https://api.x.com?a=1'],
+    'fragment' => ['https://api.x.com#f'],
+    'version path' => ['https://api.x.com/2'],
+    'version path with slash' => ['https://proxy.test/x/2/'],
+]);

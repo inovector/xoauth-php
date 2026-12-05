@@ -33,7 +33,9 @@ X needs the total size before the upload starts:
 - For files and seekable streams, it is detected.
 - For non-seekable streams, pass `size:` yourself, for example from your storage's metadata, or use `spool()`.
 
-If the stream ends before `size` bytes, the upload stops with `MediaReadException`.
+If the stream ends before `size` bytes, the upload stops with `MediaReadException`. If it is longer, only the first `size` bytes are uploaded.
+
+A stream that has no data yet, such as a non-blocking pipe or a slow network stream, is waited for, up to PHP's `default_socket_timeout`. If it stays silent longer, the upload stops with `MediaReadException`.
 
 A `MediaSource` is read once. To upload the same content again, create a new one.
 
@@ -68,7 +70,7 @@ Limits are higher for X Premium users. They depend on the **authenticated user**
   2. one `append` per chunk, as raw bytes in multipart (no base64)
   3. `finalize`
 
-  Chunks are 4 MiB by default. Peak memory stays around one chunk, whatever the file size.
+  Chunks are 4 MiB by default. Peak memory stays at a few times the chunk size, whatever the file size.
 
 To pick the strategy yourself:
 
@@ -140,7 +142,7 @@ try {
 }
 ```
 
-It sleeps for `check_after_secs` between polls. `maxWaitSeconds` caps the total time spent sleeping.
+It sleeps for `check_after_secs` between polls. `maxWaitSeconds` caps the total time spent sleeping: when X suggests waiting longer than what is left, it waits what is left and checks one last time.
 
 ## Alt text
 

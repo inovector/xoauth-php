@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
 First release.
 
 ### Added
@@ -27,5 +29,7 @@ First release.
   - non-blocking processing status, opt-in `waitUntilProcessed()`
   - alt text and subtitles
 - PSR-3 logging without secrets; PSR-20 clock.
+- Secrets stay out of debug output: `AccessToken` serializes to a redacted view, OAuth exceptions keep the request without credentials, and secret parameters are marked `#[\SensitiveParameter]`.
 
-[Unreleased]: https://github.com/inovector/xoauth-php/commits/main
+[Unreleased]: https://github.com/inovector/xoauth-php/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/inovector/xoauth-php/releases/tag/v0.1.0

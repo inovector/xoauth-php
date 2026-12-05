@@ -18,7 +18,7 @@ final class Params
     private function __construct() {}
 
     /**
-     * - null values are left out
+     * - null values and empty lists are left out
      * - booleans become "true" / "false"
      * - lists of scalars are joined with commas ("tweet.fields" => ["created_at", "author_id"])
      * - backed enums use their value, Stringable objects their string
@@ -32,7 +32,7 @@ final class Params
         $encoded = [];
 
         foreach ($params as $name => $value) {
-            if ($value === null) {
+            if ($value === null || $value === []) {
                 continue;
             }
 

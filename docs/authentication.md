@@ -102,7 +102,7 @@ If the code is invalid, expired or already used, it throws `InvalidGrantExceptio
 
 ### 3. Store the token
 
-`AccessToken` is not `JsonSerializable` on purpose, so it can't leak into a log or an API response by accident. Persist it explicitly, and encrypt it at rest:
+`json_encode()`, `var_dump()` and `print_r()` show an `AccessToken` with its secrets redacted, so it can't leak into a log or an API response by accident. That output can't be read back. Persist the token explicitly with `toArray()`, and encrypt it at rest:
 
 ```php
 $db->save($userId, json_encode($token->toArray()));

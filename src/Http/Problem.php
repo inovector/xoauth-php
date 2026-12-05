@@ -11,7 +11,9 @@ namespace Inovector\XOAuth\Http;
 final readonly class Problem
 {
     /**
-     * @param array<array-key, mixed> $raw the whole decoded error body
+     * @param array<array-key, mixed> $raw    the whole decoded error body
+     * @param array<array-key, mixed> $fields the entry the problem was read from: the body itself, or
+     *                                        its first "errors" entry
      */
     public function __construct(
         public ?string $type,
@@ -19,6 +21,7 @@ final readonly class Problem
         public ?string $detail,
         public ?int $status,
         public array $raw,
+        public array $fields = [],
     ) {}
 
     /**
@@ -44,7 +47,7 @@ final readonly class Problem
                 return self::fromArray($first, $json);
             }
             if (isset($first['message']) && is_string($first['message'])) {
-                return self::fromArray(['detail' => $first['message']], $json);
+                return self::fromArray(['detail' => $first['message']] + $first, $json);
             }
         }
 
@@ -67,11 +70,12 @@ final readonly class Problem
     }
 
     /**
-     * An extension field from the error body, e.g. get('billing_url').
+     * An extension field of the error, e.g. get('billing_url'). Looks in the entry the problem was
+     * read from first, then at the top level of the body.
      */
     public function get(string $key): mixed
     {
-        return $this->raw[$key] ?? null;
+        return $this->fields[$key] ?? $this->raw[$key] ?? null;
     }
 
     /**
@@ -102,6 +106,7 @@ final readonly class Problem
             detail: $string('detail'),
             status: isset($fields['status']) && is_int($fields['status']) ? $fields['status'] : null,
             raw: $raw,
+            fields: $fields,
         );
     }
 }
