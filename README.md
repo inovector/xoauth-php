@@ -82,6 +82,8 @@ $x = new XOAuth(
 );
 ```
 
+Create `XOAuth` once and reuse it, for example as a singleton in your container. It never changes after creation: `withToken()` returns a new client for that token and leaves the original untouched, so one shared instance is safe across users and jobs.
+
 ### 2. Send the user to X
 
 ```php
