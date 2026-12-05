@@ -62,6 +62,13 @@ final class Transport
             ->withBody($this->streamFactory->createStream(http_build_query($params, '', '&', PHP_QUERY_RFC1738)));
     }
 
+    public function withBody(RequestInterface $request, string $contentType, string $body): RequestInterface
+    {
+        return $request
+            ->withHeader('Content-Type', $contentType)
+            ->withBody($this->streamFactory->createStream($body));
+    }
+
     /**
      * @throws TransportException
      */

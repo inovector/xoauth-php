@@ -1,0 +1,8 @@
+{
+  "title": "Usage Capped",
+  "detail": "Monthly usage cap exceeded: 3000000 of 3000000 Post reads used.",
+  "type": "https://api.x.com/2/problems/usage-capped",
+  "status": 429,
+  "used": 3000000,
+  "cap": 3000000
+}

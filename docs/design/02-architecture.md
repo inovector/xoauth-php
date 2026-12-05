@@ -186,7 +186,7 @@ $user->post('tweets', ['text' => 'hi']);                         // array body =
 $user->post('some/legacy', Body::form(['a' => 'b']));            // form body
 $user->put('lists/123', ['name' => 'New']);
 $user->delete('tweets/123');
-$user->delete('media/subtitles', ['id' => '1', 'media_category' => 'TweetVideo', 'language_code' => 'en']);  // DELETE with JSON body (F-6.7)
+$user->delete('media/subtitles', body: ['id' => '1', 'media_category' => 'TweetVideo', 'language_code' => 'en']);  // DELETE with JSON body (F-6.7)
 $user->request('GET', 'users/me', query: ['user.fields' => 'created_at']);
 ```
 
@@ -196,7 +196,7 @@ $user->request('GET', 'users/me', query: ['user.fields' => 'created_at']);
 get(string $path, array $query = []): Response
 post(string $path, array|Body|null $body = null, array $query = []): Response
 put(string $path, array|Body|null $body = null, array $query = []): Response
-delete(string $path, array|Body|null $body = null, array $query = []): Response
+delete(string $path, array $query = [], array|Body|null $body = null): Response   // query first, like get()
 request(string $method, string $path, array $query = [], array|Body|null $body = null, array $headers = []): Response
 ```
 
@@ -304,6 +304,9 @@ XOAuthException (interface)
 | Q7 | Main class name | `XOAuth`. |
 | Q8 | Response bodies | No global option. `Response::json()` returns an array, `Response::object()` returns stdClass. |
 | Q9 | Tests | Pest. |
+| Q10 | Minimum PHP | 8.3 for 1.x (abraham 9 needs 8.3; 8.3 has security support until 2027-12-31). A PHP version is dropped in a minor release once its security support ends. CI covers 8.3–8.6. |
+| Q11 | `#[\Deprecated]` on `exchangeOAuth1Token()` | No: on PHP 8.4+ it emits a runtime deprecation on every call, and the method is meant to be called once per user during migration. The `@deprecated` docblock alone flags it in IDEs and PHPStan. |
+| Q12 | `delete()` argument order | `delete($path, $query, $body)`, so query comes first as in `get()`. abraham's `delete($path, $params)` puts params in the query; with body first, migrated calls would silently send a JSON body instead. A DELETE body needs the named argument `body:`. |
 
 ## 10. Implementation order (after approval)
 

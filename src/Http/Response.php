@@ -22,6 +22,10 @@ final class Response
 
     private ?RateLimit $rateLimit = null;
 
+    private bool $problemParsed = false;
+
+    private ?Problem $problem = null;
+
     public function __construct(
         private readonly RequestInterface $request,
         private readonly ResponseInterface $response,
@@ -134,6 +138,20 @@ final class Response
         }
 
         return array_values(array_filter($errors, is_array(...)));
+    }
+
+    /**
+     * X's error payload (Problem Details), or null when the body holds no error.
+     * Useful with throwOnError: false; exceptions expose the same object.
+     */
+    public function problem(): ?Problem
+    {
+        if (! $this->problemParsed) {
+            $this->problem = $this->isSuccessful() ? null : Problem::fromResponse($this);
+            $this->problemParsed = true;
+        }
+
+        return $this->problem;
     }
 
     public function rateLimit(): RateLimit

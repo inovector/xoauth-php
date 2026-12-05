@@ -1,0 +1,7 @@
+{
+  "title": "Forbidden",
+  "detail": "Missing OAuth2 scopes: media.write",
+  "type": "https://api.x.com/2/problems/missing-scopes",
+  "status": 403,
+  "missing_scopes": ["media.write"]
+}

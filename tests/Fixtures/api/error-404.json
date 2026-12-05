@@ -1,0 +1,9 @@
+{
+  "title": "Not Found Error",
+  "detail": "Could not find tweet with id: [1].",
+  "type": "https://api.x.com/2/problems/resource-not-found",
+  "resource_type": "tweet",
+  "resource_id": "1",
+  "parameter": "id",
+  "value": "1"
+}

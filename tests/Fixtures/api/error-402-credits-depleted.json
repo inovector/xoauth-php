@@ -1,0 +1,7 @@
+{
+  "title": "Payment Required",
+  "detail": "Your account credit balance is depleted. Add credits to continue making requests.",
+  "type": "https://api.x.com/2/problems/credits-depleted",
+  "status": 402,
+  "billing_url": "https://console.x.com"
+}
