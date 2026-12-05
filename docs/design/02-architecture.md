@@ -307,6 +307,7 @@ XOAuthException (interface)
 | Q10 | Minimum PHP | 8.3 for 1.x (abraham 9 needs 8.3; 8.3 has security support until 2027-12-31). A PHP version is dropped in a minor release once its security support ends. CI covers 8.3–8.6. |
 | Q11 | `#[\Deprecated]` on `exchangeOAuth1Token()` | No: on PHP 8.4+ it emits a runtime deprecation on every call, and the method is meant to be called once per user during migration. The `@deprecated` docblock alone flags it in IDEs and PHPStan. |
 | Q12 | `delete()` argument order | `delete($path, $query, $body)`, so query comes first as in `get()`. abraham's `delete($path, $params)` puts params in the query; with body first, migrated calls would silently send a JSON body instead. A DELETE body needs the named argument `body:`. |
+| Q13 | Media API (as built) | `media()->upload()` chooses one request for images/subtitles ≤ 5 MB, chunked otherwise; `uploadSimple()`, `uploadChunked()`, `initialize()`, `append()`, `finalize()`, `status()`, `setAltText()`, `addSubtitles()`, `deleteSubtitles()`, `waitUntilProcessed()` (opt-in, blocking; `maxWaitSeconds` counts time slept between polls). Chunks are 4 MiB of raw bytes in multipart. `MediaSource` is read once. `Body::raw($contentType, $content)` is public, so callers can send any body. |
 
 ## 10. Implementation order (after approval)
 

@@ -15,6 +15,7 @@ use Inovector\XOAuth\Exception\TransportException;
 use Inovector\XOAuth\Http\Response;
 use Inovector\XOAuth\Http\Transport;
 use Inovector\XOAuth\Http\UriResolver;
+use Inovector\XOAuth\Media\MediaUploader;
 use Inovector\XOAuth\OAuth2\AccessToken;
 use Inovector\XOAuth\OAuth2\OAuth2Client;
 use Inovector\XOAuth\Support\SystemClock;
@@ -195,6 +196,14 @@ final class XOAuth
         }
 
         return $response;
+    }
+
+    /**
+     * Media upload, processing status, alt text and subtitles, with this client's token.
+     */
+    public function media(): MediaUploader
+    {
+        return new MediaUploader($this);
     }
 
     /**

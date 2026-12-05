@@ -53,3 +53,15 @@ it('rejects values X cannot take as a parameter', function (mixed $value, string
     'object' => [new stdClass(), 'unsupported value of type stdClass'],
     'nested list' => [[[1]], 'unsupported value of type array'],
 ])->throws(InvalidArgumentException::class);
+
+it('sends a raw body as given', function () {
+    $body = Body::raw('text/plain; charset=utf-8', 'exact bytes');
+
+    expect($body->contentType)->toBe('text/plain; charset=utf-8')
+        ->and($body->encode())->toBe('exact bytes')
+        ->and(Body::raw('application/octet-stream', '')->encode())->toBe('');
+});
+
+it('needs a content type for a raw body', function () {
+    Body::raw(' ', 'x');
+})->throws(InvalidArgumentException::class);

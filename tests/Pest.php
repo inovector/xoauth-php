@@ -69,3 +69,48 @@ function lastRequest(MockClient $http): RequestInterface
 
     return $request;
 }
+
+/**
+ * @return array<string, array{value: string, filename: string|null, type: string|null}>
+ */
+function multipartParts(RequestInterface $request): array
+{
+    if (preg_match('/boundary=(.+)$/', $request->getHeaderLine('Content-Type'), $m) !== 1) {
+        throw new RuntimeException('Not a multipart request.');
+    }
+
+    $parts = [];
+    foreach (explode('--' . $m[1], (string) $request->getBody()) as $chunk) {
+        if ($chunk === '' || str_starts_with($chunk, '--')) {
+            continue;
+        }
+        [$head, $value] = explode("\r\n\r\n", substr($chunk, 2), 2);
+        preg_match('/name="([^"]+)"/', $head, $name);
+        preg_match('/filename="([^"]*)"/', $head, $filename);
+        preg_match('/Content-Type: (\S+)/', $head, $type);
+        $parts[$name[1]] = [
+            'value' => substr($value, 0, -2),
+            'filename' => $filename[1] ?? null,
+            'type' => $type[1] ?? null,
+        ];
+    }
+
+    return $parts;
+}
+
+function tempFile(string $contents, string $extension = 'bin'): string
+{
+    $path = sys_get_temp_dir() . '/xoauth-test-' . bin2hex(random_bytes(6)) . '.' . $extension;
+    file_put_contents($path, $contents);
+    register_shutdown_function(static fn() => @unlink($path));
+
+    return $path;
+}
+
+/**
+ * A 1x1 transparent PNG.
+ */
+function pngBytes(): string
+{
+    return base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+}

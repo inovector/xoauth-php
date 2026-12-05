@@ -19,6 +19,7 @@ final readonly class Body
     private function __construct(
         public string $contentType,
         public array $data,
+        private ?string $content = null,
     ) {}
 
     /**
@@ -43,10 +44,26 @@ final readonly class Body
     }
 
     /**
-     * @internal
+     * A body sent exactly as given, with your own Content-Type (e.g. a multipart body you built).
+     */
+    public static function raw(string $contentType, string $content): self
+    {
+        if (trim($contentType) === '') {
+            throw new InvalidArgumentException('A raw body needs a Content-Type.');
+        }
+
+        return new self($contentType, [], $content);
+    }
+
+    /**
+     * The bytes sent on the wire.
      */
     public function encode(): string
     {
+        if ($this->content !== null) {
+            return $this->content;
+        }
+
         if ($this->contentType === 'application/x-www-form-urlencoded') {
             return http_build_query(Params::encode($this->data, 'body'), '', '&', PHP_QUERY_RFC1738);
         }
