@@ -1,0 +1,7 @@
+{
+  "token_type": "bearer",
+  "expires_in": 7200,
+  "access_token": "TmV3QWNjZXNzVG9rZW4tQWZ0ZXJSZWZyZXNoOjE2MjIxNTQ5NDM5MTQ6MToxOmF0OjE",
+  "scope": "tweet.read users.read media.write offline.access",
+  "refresh_token": "Um90YXRlZFJlZnJlc2hUb2tlbi1TaW5nbGVVc2U6MTYyMjE1NDk0MzkxNDoxOjE6cnQ6MQ"
+}
