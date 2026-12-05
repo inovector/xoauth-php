@@ -47,7 +47,8 @@ final class Transport
 
     public function createRequest(string $method, string $uri): RequestInterface
     {
-        return $this->requestFactory->createRequest($method, $uri)
+        return $this->requestFactory
+            ->createRequest($method, $uri)
             ->withHeader('User-Agent', $this->userAgent)
             ->withHeader('Accept', 'application/json');
     }

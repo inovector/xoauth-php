@@ -36,21 +36,29 @@ final class UriResolver
 
         [$path, $existingQuery] = array_pad(explode('?', $path, 2), 2, '');
 
-        if (preg_match('#^[a-z][a-z0-9+.\-]*://#i', $path) === 1) {
-            self::assertSameApi($baseUri, $path);
-            $url = $path;
-        } else {
-            $relative = ltrim($path, '/');
-            if ($relative !== '2' && ! str_starts_with($relative, '2/')) {
-                $relative = '2/' . $relative;
-            }
-            $url = $baseUri . '/' . $relative;
-        }
+        $url = self::url($baseUri, $path);
 
         $queryString = http_build_query(Params::encode($query), '', '&', PHP_QUERY_RFC3986);
         $queryString = implode('&', array_filter([$existingQuery, $queryString], static fn(string $part): bool => $part !== ''));
 
-        return $queryString === '' ? $url : $url . '?' . $queryString;
+        return $queryString === '' ? $url : "{$url}?{$queryString}";
+    }
+
+    private static function url(string $baseUri, string $path): string
+    {
+        if (preg_match('#^[a-z][a-z0-9+.\-]*://#i', $path) === 1) {
+            self::assertSameApi($baseUri, $path);
+
+            return $path;
+        }
+
+        $relative = ltrim($path, '/');
+
+        if ($relative === '2' || str_starts_with($relative, '2/')) {
+            return "{$baseUri}/{$relative}";
+        }
+
+        return "{$baseUri}/2/{$relative}";
     }
 
     /**

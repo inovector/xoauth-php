@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Inovector\XOAuth\Media;
 
+use finfo;
 use Inovector\XOAuth\Exception\InvalidArgumentException;
 use Inovector\XOAuth\Exception\MediaReadException;
 use Psr\Http\Message\StreamInterface;
+use RuntimeException;
+use Throwable;
 
 /**
  * Media to upload: a local file, a PHP stream resource or a PSR-7 stream.
@@ -140,7 +143,7 @@ final class MediaSource
             rewind($temp);
 
             $source = self::fromResource($temp, $mimeType);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             fclose($temp);
             throw $e;
         }
@@ -240,29 +243,9 @@ final class MediaSource
         $deadline = null;
 
         while (true) {
-            if ($stream instanceof StreamInterface) {
-                try {
-                    $chunk = $stream->read($length);
-                    $ended = $chunk === '' && $stream->eof();
-                } catch (\RuntimeException $e) {
-                    throw new MediaReadException('Cannot read the media: ' . $e->getMessage(), 0, $e);
-                }
-            } else {
-                if (! is_resource($stream)) {
-                    throw new MediaReadException('Cannot read the media: the stream was closed.');
-                }
-                if (feof($stream)) {
-                    return '';
-                }
-                $chunk = fread($stream, $length);
-                if ($chunk === false) {
-                    throw new MediaReadException('Cannot read the media.');
-                }
-                if ($chunk === '' && stream_get_meta_data($stream)['timed_out']) {
-                    throw new MediaReadException('Timed out reading the media.');
-                }
-                $ended = $chunk === '' && feof($stream);
-            }
+            [$chunk, $ended] = $stream instanceof StreamInterface
+                ? self::readFromStream($stream, $length)
+                : self::readFromResource($stream, $length);
 
             if ($chunk !== '' || $ended) {
                 return $chunk;
@@ -275,6 +258,49 @@ final class MediaSource
             }
             usleep(10_000);
         }
+    }
+
+    /**
+     * @return array{0: string, 1: bool} the bytes read, and whether the stream has ended
+     */
+    private static function readFromStream(StreamInterface $stream, int $length): array
+    {
+        try {
+            $chunk = $stream->read($length);
+
+            return [$chunk, $chunk === '' && $stream->eof()];
+        } catch (RuntimeException $e) {
+            throw new MediaReadException("Cannot read the media: {$e->getMessage()}", 0, $e);
+        }
+    }
+
+    /**
+     * @param resource      $stream
+     * @param int<1, max>   $length
+     *
+     * @return array{0: string, 1: bool} the bytes read, and whether the stream has ended
+     */
+    private static function readFromResource(mixed $stream, int $length): array
+    {
+        if (! is_resource($stream)) {
+            throw new MediaReadException('Cannot read the media: the stream was closed.');
+        }
+
+        if (feof($stream)) {
+            return ['', true];
+        }
+
+        $chunk = fread($stream, $length);
+
+        if ($chunk === false) {
+            throw new MediaReadException('Cannot read the media.');
+        }
+
+        if ($chunk === '' && stream_get_meta_data($stream)['timed_out']) {
+            throw new MediaReadException('Timed out reading the media.');
+        }
+
+        return [$chunk, $chunk === '' && feof($stream)];
     }
 
     /**
@@ -309,7 +335,7 @@ final class MediaSource
             throw new InvalidArgumentException('Pass $mimeType: ext-fileinfo is not available to detect it.');
         }
 
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
         if (! is_string($mime) || $mime === '' || $mime === 'application/octet-stream') {
             throw new InvalidArgumentException(sprintf('Cannot detect the MIME type of "%s"; pass $mimeType.', $path));
         }

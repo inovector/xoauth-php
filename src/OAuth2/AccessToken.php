@@ -176,11 +176,21 @@ final readonly class AccessToken implements JsonSerializable
     {
         if (is_string($value) && ctype_digit($value) && strlen($value) <= 12) {
             $value = (int) $value;
-        } elseif (is_float($value) && $value >= 0 && $value <= self::MAX_EXPIRES_IN && floor($value) === $value) {
+        }
+
+        if (is_float($value) && $value >= 0 && $value <= self::MAX_EXPIRES_IN && floor($value) === $value) {
             $value = (int) $value;
         }
 
-        return is_int($value) && $value >= 0 && $value <= self::MAX_EXPIRES_IN ? $value : null;
+        if (! is_int($value)) {
+            return null;
+        }
+
+        if ($value < 0 || $value > self::MAX_EXPIRES_IN) {
+            return null;
+        }
+
+        return $value;
     }
 
     private static function utc(DateTimeInterface $time): DateTimeImmutable

@@ -179,8 +179,10 @@ final class MediaUploader
             throw new InvalidArgumentException(sprintf('A segment must be at most %d bytes.', self::MAX_CHUNK_SIZE));
         }
 
+        $mediaId = self::id($mediaId);
+
         return $this->client->post(
-            'media/upload/' . self::id($mediaId) . '/append',
+            "media/upload/{$mediaId}/append",
             Multipart::body(['segment_index' => (string) $segmentIndex], 'media', $chunk, 'chunk', 'application/octet-stream'),
         );
     }
@@ -190,7 +192,9 @@ final class MediaUploader
      */
     public function finalize(string $mediaId): UploadedMedia
     {
-        return UploadedMedia::fromResponse($this->client->post('media/upload/' . self::id($mediaId) . '/finalize'));
+        $mediaId = self::id($mediaId);
+
+        return UploadedMedia::fromResponse($this->client->post("media/upload/{$mediaId}/finalize"));
     }
 
     /**

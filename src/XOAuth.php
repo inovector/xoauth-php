@@ -19,6 +19,7 @@ use Inovector\XOAuth\Media\MediaUploader;
 use Inovector\XOAuth\OAuth2\AccessToken;
 use Inovector\XOAuth\OAuth2\OAuth2Client;
 use Inovector\XOAuth\Support\SystemClock;
+use InvalidArgumentException as SplInvalidArgumentException;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -189,7 +190,7 @@ final class XOAuth
                 $body = is_array($body) ? Body::json($body) : $body;
                 $request = $this->transport->withBody($request, $body->contentType, $body->encode());
             }
-        } catch (\InvalidArgumentException $e) {
+        } catch (SplInvalidArgumentException $e) {
             throw $e instanceof InvalidArgumentException ? $e : new InvalidArgumentException('Invalid request header: ' . $e->getMessage(), 0, $e);
         }
 

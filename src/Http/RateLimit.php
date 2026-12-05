@@ -53,9 +53,9 @@ final readonly class RateLimit
 
     private static function window(ResponseInterface $response, string $prefix): ?RateLimitWindow
     {
-        $limit = self::int($response, $prefix . 'limit');
-        $remaining = self::int($response, $prefix . 'remaining');
-        $reset = self::time($response, $prefix . 'reset');
+        $limit = self::int($response, "{$prefix}limit");
+        $remaining = self::int($response, "{$prefix}remaining");
+        $reset = self::time($response, "{$prefix}reset");
 
         if ($limit === null && $remaining === null && $reset === null) {
             return null;
