@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/inovector/xoauth-php/security/advisories/new
+    about: Please report security issues privately.
+  - name: X API questions
+    url: https://devcommunity.x.com
+    about: Questions about the X API itself (endpoints, access, pricing) belong in X's developer community.

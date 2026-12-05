@@ -9,3 +9,5 @@
 /phpunit.xml        export-ignore
 /phpstan.neon.dist  export-ignore
 /pint.json          export-ignore
+/examples           export-ignore
+/CONTRIBUTING.md    export-ignore

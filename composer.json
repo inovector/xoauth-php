@@ -3,7 +3,17 @@
     "description": "Modern PHP client for the X API (formerly Twitter): OAuth 2.0 with PKCE, token refresh, media upload. The successor to twitteroauth.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["twitter", "twitter-api", "x-api", "x", "oauth2", "pkce", "twitteroauth", "psr-18"],
+    "keywords": [
+        "twitter",
+        "twitter-api",
+        "x-api",
+        "x",
+        "oauth2",
+        "pkce",
+        "twitteroauth",
+        "psr-18",
+        "media-upload"
+    ],
     "homepage": "https://github.com/inovector/xoauth-php",
     "support": {
         "issues": "https://github.com/inovector/xoauth-php/issues",
@@ -51,5 +61,10 @@
         "php-http/httplug": "^2.4.1",
         "php-http/mock-client": "^1.6.1",
         "phpstan/phpstan": "^2.4"
+    },
+    "suggest": {
+        "ext-fileinfo": "Detects the MIME type of uploaded files",
+        "guzzlehttp/guzzle": "A PSR-18 HTTP client, if your project has none",
+        "symfony/http-client": "A PSR-18 HTTP client, if your project has none (with nyholm/psr7)"
     }
 }

@@ -114,7 +114,7 @@ unset($_SESSION['x_auth']);
 if (! $pending->stateMatches($_GET['state'] ?? '')) {          // hash_equals
     throw new RuntimeException('State mismatch');
 }
-$token = $x->oauth2()->exchangeCode($_GET['code'], $pending);  // AccessToken
+$token = $x->oauth2()->exchangeCode($_GET['code'], $pending->codeVerifier, $pending->redirectUri);  // AccessToken
 $db->saveToken($userId, $token->toArray());
 ```
 
