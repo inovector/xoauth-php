@@ -82,8 +82,6 @@ $x = new XOAuth(
 );
 ```
 
-`XOAuth` is immutable. Share one instance across your application.
-
 ### 2. Send the user to X
 
 ```php
