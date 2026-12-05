@@ -21,7 +21,6 @@
     },
     "require": {
         "php": "^8.3",
-        "php-http/discovery": "^1.19",
         "psr/clock": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
@@ -58,6 +57,7 @@
         "laravel/pint": "^1.32",
         "nyholm/psr7": "^1.8.2",
         "pestphp/pest": "^4.0 || ^5.0",
+        "php-http/discovery": "^1.19",
         "php-http/httplug": "^2.4.1",
         "php-http/mock-client": "^1.6.1",
         "phpstan/phpstan": "^2.4"
@@ -65,6 +65,7 @@
     "suggest": {
         "ext-fileinfo": "Detects the MIME type of uploaded files",
         "guzzlehttp/guzzle": "A PSR-18 HTTP client, if your project has none",
+        "php-http/discovery": "Finds an installed PSR-18 client and PSR-17 factories when none is passed to the XOAuth constructor",
         "symfony/http-client": "A PSR-18 HTTP client, if your project has none (with nyholm/psr7)"
     }
 }

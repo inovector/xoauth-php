@@ -8,13 +8,20 @@ declare(strict_types=1);
  * X_BEARER_TOKEN=... php examples/app-only.php "search query"
  */
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use Inovector\XOAuth\Exception\RateLimitException;
 use Inovector\XOAuth\XOAuth;
 
 require __DIR__ . '/../vendor/autoload.php';
 
 $query = $argv[1] ?? 'from:XDevelopers';
-$x = new XOAuth();   // no Client ID needed for app-only requests
+$factory = new HttpFactory();
+$x = new XOAuth(   // no Client ID needed for app-only requests
+    httpClient: new Client(['timeout' => 30, 'connect_timeout' => 5]),
+    requestFactory: $factory,
+    streamFactory: $factory,
+);
 
 $bearer = getenv('X_BEARER_TOKEN') ?: $x->oauth2()->requestAppOnlyToken(
     (string) getenv('X_CONSUMER_KEY'),

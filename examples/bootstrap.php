@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use Inovector\XOAuth\OAuth2\AccessToken;
 use Inovector\XOAuth\XOAuth;
 
@@ -26,7 +28,15 @@ function env(string $name, bool $required = true): ?string
 
 function client(): XOAuth
 {
-    return new XOAuth(clientId: env('X_CLIENT_ID'), clientSecret: env('X_CLIENT_SECRET', required: false));
+    $factory = new HttpFactory();
+
+    return new XOAuth(
+        clientId: env('X_CLIENT_ID'),
+        clientSecret: env('X_CLIENT_SECRET', required: false),
+        httpClient: new Client(['timeout' => 30, 'connect_timeout' => 5]),
+        requestFactory: $factory,
+        streamFactory: $factory,
+    );
 }
 
 function saveToken(AccessToken $token): void

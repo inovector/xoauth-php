@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Inovector\XOAuth;
 
-use Http\Discovery\Psr17FactoryDiscovery;
-use Http\Discovery\Psr18ClientDiscovery;
 use Inovector\XOAuth\Auth\Authenticator;
 use Inovector\XOAuth\Auth\BearerToken;
 use Inovector\XOAuth\Exception\ApiException;
@@ -18,6 +16,7 @@ use Inovector\XOAuth\Http\UriResolver;
 use Inovector\XOAuth\Media\MediaUploader;
 use Inovector\XOAuth\OAuth2\AccessToken;
 use Inovector\XOAuth\OAuth2\OAuth2Client;
+use Inovector\XOAuth\Support\HttpDiscovery;
 use Inovector\XOAuth\Support\SystemClock;
 use InvalidArgumentException as SplInvalidArgumentException;
 use Psr\Http\Client\ClientInterface;
@@ -31,11 +30,12 @@ use SensitiveParameter;
  * Configure it once and share it. withToken() derives a client for one user or app token; the
  * derived client shares the HTTP client and settings, and the original is never modified.
  *
- * PSR-18 and PSR-17 implementations are discovered when not given (php-http/discovery).
+ * Pass a PSR-18 client and PSR-17 factories. When one is not passed, it is found with
+ * php-http/discovery if that is installed; otherwise the constructor throws ConfigurationException.
  */
 final class XOAuth
 {
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.2.0';
 
     private readonly ClientOptions $options;
 
@@ -49,6 +49,8 @@ final class XOAuth
      * @param string|null $clientId     OAuth 2.0 Client ID. Needed for the user authorization flows.
      * @param string|null $clientSecret OAuth 2.0 Client Secret. Leave null for a public client
      *                                  (native or single-page app): client_id is then sent in the body.
+     *
+     * @throws ConfigurationException when an HTTP client or factory is not passed and cannot be discovered
      */
     public function __construct(
         ?string $clientId = null,
@@ -62,9 +64,9 @@ final class XOAuth
         $this->options = $options ?? new ClientOptions();
 
         $this->transport = Transport::fromOptions(
-            $httpClient ?? Psr18ClientDiscovery::find(),
-            $requestFactory ?? Psr17FactoryDiscovery::findRequestFactory(),
-            $streamFactory ?? Psr17FactoryDiscovery::findStreamFactory(),
+            $httpClient ?? HttpDiscovery::client(),
+            $requestFactory ?? HttpDiscovery::requestFactory(),
+            $streamFactory ?? HttpDiscovery::streamFactory(),
             $this->options,
             $this->options->clock ?? new SystemClock(),
         );

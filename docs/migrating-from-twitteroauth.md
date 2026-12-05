@@ -40,14 +40,28 @@ In the [Developer Console](https://console.x.com), for the **same app** that iss
 3. Copy the **OAuth 2.0 Client ID** and **Client Secret**. They are not the consumer key and secret.
 
 ```bash
-composer require inovector/xoauth
+composer require inovector/xoauth guzzlehttp/guzzle
 ```
+
+twitteroauth called curl itself. xoauth sends requests through a PSR-18 client, which you pass in, together with PSR-17 factories. Guzzle's `HttpFactory` implements both factories:
 
 ```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use Inovector\XOAuth\XOAuth;
 
-$x = new XOAuth(clientId: getenv('X_CLIENT_ID'), clientSecret: getenv('X_CLIENT_SECRET'));
+$factory = new HttpFactory();
+
+$x = new XOAuth(
+    clientId: getenv('X_CLIENT_ID'),
+    clientSecret: getenv('X_CLIENT_SECRET'),
+    httpClient: new Client(['connect_timeout' => 10, 'timeout' => 30]),
+    requestFactory: $factory,
+    streamFactory: $factory,
+);
 ```
+
+If you'd rather not pass them, `composer require php-http/discovery`: `XOAuth` then finds the installed client and factories by itself. It is optional because it is a Composer plugin, which Composer asks every project to trust in `allow-plugins`. The other snippets in this guide leave the three arguments out for brevity.
 
 ## Step 2: Exchange OAuth 1.0a tokens for OAuth 2.0 tokens
 
@@ -258,7 +272,14 @@ use Inovector\XOAuth\Media\{MediaCategory, MediaSource};
 use Inovector\XOAuth\OAuth2\AccessToken;
 use Inovector\XOAuth\XOAuth;
 
-$x = new XOAuth($clientId, $clientSecret, httpClient: new GuzzleHttp\Client(['connect_timeout' => 10, 'timeout' => 30]));
+$factory = new GuzzleHttp\Psr7\HttpFactory();
+$x = new XOAuth(
+    $clientId,
+    $clientSecret,
+    httpClient: new GuzzleHttp\Client(['connect_timeout' => 10, 'timeout' => 30]),
+    requestFactory: $factory,
+    streamFactory: $factory,
+);
 
 $token = AccessToken::fromArray(json_decode($user->x_oauth2_token, true));
 if ($token->isExpired(leewaySeconds: 300)) {
