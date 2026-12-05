@@ -24,8 +24,10 @@ This leaves users roughly three weeks to run their token-exchange jobs.
   "psr/http-factory": "^1.0",
   "psr/http-message": "^1.1 || ^2.0",
   "psr/log": "^1.1 || ^2.0 || ^3.0",
-  "psr/clock": "^1.0",
-  "php-http/discovery": "^1.19"
+  "psr/clock": "^1.0"
+},
+"suggest": {
+  "php-http/discovery": "finds an installed PSR-18 client and PSR-17 factories when none is passed"
 },
 "require-dev": {
   "pestphp/pest": "^4", "php-http/mock-client": "^1.6", "nyholm/psr7": "^1.8",
@@ -36,7 +38,8 @@ This leaves users roughly three weeks to run their token-exchange jobs.
 Notes on the dependency choices:
 
 - **PSR-20 clock** (`psr/clock`) is only an interface. It makes `isExpired()` and the rate-limit reset times testable without `sleep()`.
-- **No Guzzle or Symfony requirement.** `php-http/discovery` finds whatever PSR-18 client and PSR-17 factories are installed; explicit injection always wins.
+- **No Guzzle or Symfony requirement.** You pass a PSR-18 client and PSR-17 factories. When one is missing and `php-http/discovery` is installed, it finds whatever is installed; explicit injection always wins.
+- **`php-http/discovery` is optional (since 0.2.0).** It is a Composer plugin, and Composer reads `allow-plugins` only from the root project, so as a hard dependency it made every project that installs the package, directly or through another package, confirm the plugin. Without it, a missing HTTP argument throws `ConfigurationException` naming both ways out.
 - **No `ext-curl` requirement.** Unlike abraham, the package never calls curl itself.
 - **Multipart bodies** are built by a small internal builder. A chunk is at most 8 MB, so building it in memory is fine. This avoids a dependency on `php-http/multipart-stream-builder`.
 
@@ -88,7 +91,7 @@ $x = new XOAuth(
     clientId: $_ENV['X_CLIENT_ID'],          // needed for the OAuth 2.0 user flows
     clientSecret: $_ENV['X_CLIENT_SECRET'],  // null = public client (client_id is sent in the body)
     options: new ClientOptions(throwOnError: true),
-    httpClient: null, requestFactory: null, streamFactory: null,  // null = php-http/discovery
+    httpClient: null, requestFactory: null, streamFactory: null,  // null = php-http/discovery, if installed
 );
 
 $user = $x->withToken($accessToken);   // AccessToken|string. Shares the HTTP client; only the auth changes.

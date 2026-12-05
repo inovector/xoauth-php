@@ -57,13 +57,21 @@ What it deliberately does not do: per-endpoint methods, generated SDK classes, r
 composer require inovector/xoauth
 ```
 
-The package needs a PSR-18 HTTP client and PSR-17 factories, and finds installed ones automatically. If your project has none, install one:
+The package sends requests through a PSR-18 HTTP client and builds them with PSR-17 factories. You pass all three to the constructor (see the quickstart). If your project has none, install one:
 
 ```bash
 composer require guzzlehttp/guzzle
 # or
 composer require symfony/http-client nyholm/psr7
 ```
+
+**Discovery is optional.** If you install [`php-http/discovery`](https://github.com/php-http/discovery), `XOAuth` finds an installed client and factories by itself, and you can leave the three arguments out:
+
+```bash
+composer require php-http/discovery
+```
+
+It is not a dependency of this package because it is a Composer plugin: Composer would ask every project that installs `inovector/xoauth` to trust it in `allow-plugins`. Without it, a missing argument throws `ConfigurationException`.
 
 Requirements: PHP 8.3 or later. `ext-fileinfo` is recommended, to detect the MIME type of uploaded files.
 
@@ -74,13 +82,22 @@ You need an app in the [X Developer Console](https://console.x.com) with OAuth 2
 ### 1. Create the client once
 
 ```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use Inovector\XOAuth\XOAuth;
+
+$factory = new HttpFactory();   // implements both PSR-17 factories
 
 $x = new XOAuth(
     clientId: getenv('X_CLIENT_ID'),
     clientSecret: getenv('X_CLIENT_SECRET'), // null for a public client (mobile app, SPA)
+    httpClient: new Client(['timeout' => 30, 'connect_timeout' => 5]),
+    requestFactory: $factory,
+    streamFactory: $factory,
 );
 ```
+
+The other snippets in this README and in the docs leave out `httpClient`, `requestFactory` and `streamFactory` for brevity. Pass them as above, unless `php-http/discovery` is installed.
 
 Create `XOAuth` once and reuse it, for example as a singleton in your container. It never changes after creation: `withToken()` returns a new client for that token and leaves the original untouched, so one shared instance is safe across users and jobs.
 
@@ -254,7 +271,7 @@ $x = new XOAuth(
         logger: $psr3Logger,       // one debug line per request; never tokens, bodies or query strings
         clock: $psr20Clock,        // used for token expiry; defaults to the system clock (UTC)
     ),
-    httpClient: $psr18Client,      // all optional: discovered when omitted
+    httpClient: $psr18Client,      // required unless php-http/discovery is installed
     requestFactory: $psr17RequestFactory,
     streamFactory: $psr17StreamFactory,
 );
@@ -263,14 +280,24 @@ $x = new XOAuth(
 Configure timeouts, proxies and retries on your PSR-18 client. For example, with Guzzle:
 
 ```php
-$x = new XOAuth($id, $secret, httpClient: new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 5]));
+$factory = new GuzzleHttp\Psr7\HttpFactory();
+
+$x = new XOAuth(
+    $id,
+    $secret,
+    httpClient: new GuzzleHttp\Client(['timeout' => 30, 'connect_timeout' => 5]),
+    requestFactory: $factory,
+    streamFactory: $factory,
+);
 ```
+
+With `php-http/discovery` installed, any of the three can be left out; only the missing ones are discovered.
 
 ## Versioning and backward compatibility
 
 This package follows [Semantic Versioning](https://semver.org).
 
-> **Pre-1.0.** While the version is `0.x`, a minor release (`0.1` → `0.2`) may contain breaking changes, listed in the [CHANGELOG](CHANGELOG.md). Patch releases (`0.1.0` → `0.1.1`) never do. Require `^0.1`: Composer then installs `0.1.*` only. From `1.0` on, the rules below apply in full.
+> **Pre-1.0.** While the version is `0.x`, a minor release (`0.1` → `0.2`) may contain breaking changes, listed in the [CHANGELOG](CHANGELOG.md). Patch releases (`0.1.0` → `0.1.1`) never do. Require the current minor, such as `^0.2`: Composer then installs `0.2.*` only. From `1.0` on, the rules below apply in full.
 
 - **What the promise covers:** every class, method and constant not marked `@internal` is public API. It does not change incompatibly within a major version.
 - **Deprecations:** deprecated methods, such as `exchangeOAuth1Token()` after X retires OAuth 1.0a, are removed only in a release that allows breaking changes.

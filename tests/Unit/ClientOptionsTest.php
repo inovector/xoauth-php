@@ -6,8 +6,11 @@ use Http\Discovery\Psr18ClientDiscovery;
 use Http\Discovery\Strategy\MockClientStrategy;
 use Http\Mock\Client as MockClient;
 use Inovector\XOAuth\ClientOptions;
+use Inovector\XOAuth\Exception\ConfigurationException;
 use Inovector\XOAuth\Exception\InvalidArgumentException;
+use Inovector\XOAuth\Support\HttpDiscovery;
 use Inovector\XOAuth\XOAuth;
+use Nyholm\Psr7\Factory\Psr17Factory;
 
 it('has production defaults', function () {
     $options = new ClientOptions();
@@ -45,14 +48,70 @@ it('sends the user agent on every request', function () {
     expect(lastRequest($http)->getHeaderLine('User-Agent'))->toBe('my-app/2.0');
 });
 
-it('discovers a PSR-18 client and PSR-17 factories when none are given', function () {
-    Psr18ClientDiscovery::prependStrategy(MockClientStrategy::class);
-
-    try {
-        expect((new XOAuth('id'))->options())->toBeInstanceOf(ClientOptions::class);
-    } finally {
+describe('HTTP client discovery', function () {
+    afterEach(function () {
+        HttpDiscovery::fakeInstalled(null);
         Psr18ClientDiscovery::clearCache();
-    }
+    });
+
+    it('discovers a PSR-18 client and PSR-17 factories when none are given', function () {
+        Psr18ClientDiscovery::prependStrategy(MockClientStrategy::class);
+
+        expect(HttpDiscovery::isInstalled())->toBeTrue()
+            ->and((new XOAuth('id'))->options())->toBeInstanceOf(ClientOptions::class);
+    });
+
+    it('discovers only what was not passed', function () {
+        $http = new MockClient();
+        $http->addResponse(jsonResponse(200, loadFixture('oauth2/revoke.json')));
+
+        (new XOAuth('id', httpClient: $http))->oauth2()->revoke('t');
+
+        expect(lastRequest($http)->getUri()->getPath())->toBe('/2/oauth2/revoke');
+    });
+
+    it('works without php-http/discovery when everything is passed', function () {
+        HttpDiscovery::fakeInstalled(false);
+        $http = new MockClient();
+        $http->addResponse(jsonResponse(200, loadFixture('oauth2/revoke.json')));
+        $factory = new Psr17Factory();
+
+        (new XOAuth('id', httpClient: $http, requestFactory: $factory, streamFactory: $factory))->oauth2()->revoke('t');
+
+        expect($http->getRequests())->toHaveCount(1);
+    });
+
+    it('explains both ways out when something is missing and php-http/discovery is not installed', function (string $missing) {
+        HttpDiscovery::fakeInstalled(false);
+        $factory = new Psr17Factory();
+        $arguments = ['httpClient' => new MockClient(), 'requestFactory' => $factory, 'streamFactory' => $factory];
+        unset($arguments[$missing]);
+
+        try {
+            new XOAuth('id', ...$arguments);
+            $this->fail('expected ConfigurationException');
+        } catch (ConfigurationException $e) {
+            expect($e->getMessage())->toContain("No {$missing} was passed")
+                ->and($e->getMessage())->toContain('Pass httpClient, requestFactory and streamFactory')
+                ->and($e->getMessage())->toContain('composer require php-http/discovery');
+        }
+    })->with(['httpClient', 'requestFactory', 'streamFactory']);
+
+    it('reports when php-http/discovery finds no implementation', function () {
+        $strategies = Psr18ClientDiscovery::getStrategies();
+        Psr18ClientDiscovery::setStrategies([]);
+        $factory = new Psr17Factory();
+
+        try {
+            new XOAuth('id', requestFactory: $factory, streamFactory: $factory);
+            $this->fail('expected ConfigurationException');
+        } catch (ConfigurationException $e) {
+            expect($e->getMessage())->toContain('php-http/discovery found no PSR-18 HTTP client')
+                ->and($e->getPrevious())->toBeInstanceOf(Http\Discovery\Exception::class);
+        } finally {
+            Psr18ClientDiscovery::setStrategies($strategies);
+        }
+    });
 });
 
 it('uses the system clock in UTC by default', function () {

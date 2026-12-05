@@ -1,6 +1,6 @@
 # Examples
 
-Plain PHP scripts. Run them from the repository root after `composer install`. They need a PSR-18 client; the dev dependencies don't include one, so install one first:
+Plain PHP scripts. Run them from the repository root after `composer install`. They pass Guzzle to `XOAuth` as the PSR-18 client and PSR-17 factories (see `bootstrap.php`); the dev dependencies don't include it, so install it first:
 
 ```bash
 composer require --dev guzzlehttp/guzzle
